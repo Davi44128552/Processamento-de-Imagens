@@ -178,6 +178,17 @@ class UI_MainWindow(object):
         self.colors_algorithms_menu_layout.setContentsMargins(0, 0, 0, 0)
         self.colors_algorithms_menu_layout.setSpacing(0)
 
+        # Compressing algorithms frame
+        self.compress_algorithms_menu = QFrame()
+        self.compress_algorithms_menu.setStyleSheet("background-color: #44475a")
+        self.compress_algorithms_menu.setMaximumWidth(50)
+        self.compress_algorithms_menu.setMinimumWidth(50)
+
+        # Compressing left menu layout
+        self.compress_algorithms_menu_layout = QVBoxLayout(self.compress_algorithms_menu)
+        self.compress_algorithms_menu_layout.setContentsMargins(0, 0, 0, 0)
+        self.compress_algorithms_menu_layout.setSpacing(0)
+
         # Configuring the buttons
         self.toggle2_button = PyPushButton(text = "Menu", icon_path = "icon_menu.svg")
         self.toggle_histogram_button = PyPushButton(text = "Menu", icon_path = "icon_menu.svg")
@@ -239,6 +250,14 @@ class UI_MainWindow(object):
         self.button_sepia_filter = PyPushButton(text = "Filtro sépia", icon_path = "sepia.svg")
         self.button_colors_go_back = PyPushButton(text = "Voltar", icon_path = "arrow.svg")
         self.button_colors_download_button = PyPushButton(text = "Baixar Imagem", icon_path = "download.svg")
+
+        # Compres algorithms
+        self.toggle_compress_button = PyPushButton(text = "Menu", icon_path = "icon_menu.svg")
+        self.button_lossless = PyPushButton(text = "Compactar sem perdas", icon_path = "compress.svg")
+        self.button_lossy = PyPushButton(text = "Compactar com perdas", icon_path = "compress.svg")
+        self.button_main_method = PyPushButton(text = "Método Calopsita", icon_path = "cockatiel.svg")
+        self.button_decompress_images = PyPushButton(text = "Descompactar imagem", icon_path = "decompress.svg")
+        self.button_compress_go_back = PyPushButton(text = "Voltar", icon_path = "arrow.svg")
         
         # Adding the buttons to layout
         self.equalization_hist_menu_layout.addWidget(self.toggle_histogram_button)
@@ -305,6 +324,13 @@ class UI_MainWindow(object):
         self.colors_algorithms_menu_layout.addWidget(self.button_colors_download_button)
         self.colors_algorithms_menu_layout.addWidget(self.button_colors_go_back)
         self.colors_algorithms_menu.hide()
+
+        self.compress_algorithms_menu_layout.addWidget(self.toggle_compress_button)
+        self.compress_algorithms_menu_layout.addWidget(self.button_lossless)
+        self.compress_algorithms_menu_layout.addWidget(self.button_lossy)
+        self.compress_algorithms_menu_layout.addWidget(self.button_main_method)
+        self.compress_algorithms_menu_layout.addWidget(self.button_decompress_images)
+        self.compress_algorithms_menu_layout.addWidget(self.button_compress_go_back)
 
         # Content
         self.content = QFrame()

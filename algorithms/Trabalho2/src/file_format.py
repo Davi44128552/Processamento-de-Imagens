@@ -15,6 +15,7 @@ from rle import *
 MAGIC_NUMBER = b"CIMG"
 MODE_LOSSLESS = 0
 MODE_LOSSY = 1
+MODE_LOSSY_ONLY = 2
 
 # Function to pack the frequency tables
 def _pack_frequency_tables(frequency_tables: list[dict[int, int]]) -> bytearray:
@@ -60,7 +61,7 @@ def save_compressed_image(output_path: str, img_matrix: np.ndarray, mode: int = 
         raise ValueError("O tipo da matriz de entrada deve ser unsigned int 8!")
 
     # Checking if the mode is correct
-    if (mode not in (MODE_LOSSLESS, MODE_LOSSY)):
+    if (mode not in (MODE_LOSSLESS, MODE_LOSSY, MODE_LOSSY_ONLY)):
         raise ValueError(f"Modo de compressão não suportado: {mode}")
 
     # Extracting the image/matrix variables
@@ -157,6 +158,64 @@ def save_compressed_image(output_path: str, img_matrix: np.ndarray, mode: int = 
             img.write(lossy_meta)
             img.write(buffers)
             img.write(payload)
+
+    elif (mode == MODE_LOSSY_ONLY):
+
+        # Checking if the lossy parameters are valid
+        if not (1 <= quality <= 100):
+            raise ValueError("A qualidade definida na entrada deve estar entre 1 e 100!")
+        if not (1 <= levels <= 6):
+            raise ValueError("O valor de levels deve ser algo entre 1 e 6!")
+
+        # Converting the RGB image into YCbCr
+        Y, Cb, Cr = convert_rgb_ycbcr(img_matrix)
+        Cb_sub = downsample_420(Cb)
+        Cr_sub = downsample_420(Cr)
+
+        # Applying the transformation Haar 2D -> Quantization -> Split LL/Details
+        ll_streams = []
+        detail_streams = []
+
+        loop_list = [(Y, False), (Cb_sub, True), (Cr_sub, True)]
+        for canal, is_chroma in loop_list:
+            coeffs = haar_2d_forward(canal, levels)
+            quantized = quantize_wavelet(coeffs, levels, quality, is_chroma)
+            ll_band, details = split_ll(quantized, levels)
+            ll_streams.append(ll_band)
+            detail_streams.append(details)
+
+        # Packing the LL bands without DPCM or Huffman
+        ll_bytes = bytearray()
+        for ll_band in ll_streams:
+            ll_bytes.extend(ll_band.astype(">i2").tobytes())
+
+        # Writing the details in width bits
+        meta_params = [levels, quality]
+        for details in detail_streams:
+            if (details.size > 0):
+                min_val = int(details.min())
+                max_val = int(details.max())
+                num_bits = int(max_val - min_val).bit_length()
+            else:
+                min_val = 0
+                num_bits = 0
+
+            meta_params.extend([min_val, num_bits])
+
+            if (num_bits > 0):
+                for val in (details - min_val).tolist():
+                    writer.write_bits(val, num_bits)
+
+        # Packing the metadata and payload
+        lossy_only_meta = struct.pack(">BBhBhBhB", *meta_params)
+        payload = writer.get_bytes()
+
+        # Writing and saving the image
+        with open(output_path, "wb") as img:
+            img.write(header)
+            img.write(lossy_only_meta)
+            img.write(ll_bytes)
+            img.write(payload)
         
 # Function to read cimg images
 def load_compressed_image(input_path: str) -> np.ndarray:
@@ -179,7 +238,7 @@ def load_compressed_image(input_path: str) -> np.ndarray:
             raise ValueError(f"Assinatura inválida: esperado {MAGIC_NUMBER!r}, recebido {magic!r}")
 
         # Checking if the mode isn't valid
-        if (mode not in (MODE_LOSSLESS, MODE_LOSSY)):
+        if (mode not in (MODE_LOSSLESS, MODE_LOSSY, MODE_LOSSY_ONLY)):
             raise ValueError(f"Modo de compressão não suportado: {mode}")
 
         if (mode == MODE_LOSSLESS):
@@ -239,6 +298,68 @@ def load_compressed_image(input_path: str) -> np.ndarray:
             # Merging the wavelets -> dequantizing and inverse haar for each channel
             reconstructed_channels = []
             for i, (ch_h, ch_w, is_chroma, _) in enumerate(channels_specifications):
+                quantized = merge_ll(ll_bands[i], details[i], levels)
+                coeffs = dequantize_wavelet(quantized, levels, quality, is_chroma)
+                reconstructed_ch = haar_2d_inverse(coeffs, levels, target_height = ch_h, target_width = ch_w)
+                reconstructed_channels.append(reconstructed_ch)
+
+            # Converting the image to RGB
+            Y_reconstructed = reconstructed_channels[0]
+            Cb_reconstructed = upsample_420(reconstructed_channels[1], height, width)
+            Cr_reconstructed = upsample_420(reconstructed_channels[2], height, width)
+
+            # Returning the final result
+            final_matrix = convert_ycbcr_rgb((Y_reconstructed, Cb_reconstructed, Cr_reconstructed))
+            return final_matrix
+
+        # Loading the image in the lossy only mode
+        elif (mode == MODE_LOSSY_ONLY):
+
+            # Reading the lossy-only metadata
+            meta_bytes = img.read(11)
+            if (len(meta_bytes) < 11):
+                raise ValueError("Arquivo truncado ao ler metadados!")
+            levels, quality, min_y, bits_y, min_cb, bits_cb, min_cr, bits_cr = struct.unpack(">BBhBhBhB", meta_bytes)
+
+            # Channel dimensions
+            sub_height = (height + 1) // 2
+            sub_width = (width + 1) // 2
+            channels_specifications = [
+                (height, width, False, min_y, bits_y),
+                (sub_height, sub_width, True, min_cb, bits_cb),
+                (sub_height, sub_width, True, min_cr, bits_cr),
+            ]
+
+            # Reading the 3 raw LL bands
+            ll_bands = []
+            detail_counts = []
+            factor = 2 ** levels
+            for ch_height, ch_width, _, _, _ in channels_specifications:
+                ll_height, ll_width = _calculate_ll_shape(ch_height, ch_width, levels)
+                num_ll = ll_height * ll_width
+                raw_ll = img.read(num_ll * 2)
+                if (len(raw_ll) < num_ll * 2):
+                    raise ValueError("Arquivo truncado ao ler sub-banda LL!")
+                ll_band = np.frombuffer(raw_ll, dtype = ">i2").astype(np.int32).reshape((ll_height, ll_width))
+                ll_bands.append(ll_band)
+                detail_counts.append((ll_height * factor) * (ll_width * factor) - num_ll)
+
+            # Reading the width details
+            payload = img.read()
+            reader = BitReader(payload)
+
+            details = []
+            for i, (_, _, _, min_val, num_bits) in enumerate(channels_specifications):
+                count = detail_counts[i]
+                if (num_bits == 0):
+                    details.append(np.full(count, min_val, dtype = np.int32))
+                else:
+                    det_list = [reader.read_bits(num_bits) + min_val for _ in range(count)]
+                    details.append(np.array(det_list, dtype = np.int32))
+
+            # Merging the wavelets -> dequantizing and inverse haar for each channel
+            reconstructed_channels = []
+            for i, (ch_h, ch_w, is_chroma, _, _) in enumerate(channels_specifications):
                 quantized = merge_ll(ll_bands[i], details[i], levels)
                 coeffs = dequantize_wavelet(quantized, levels, quality, is_chroma)
                 reconstructed_ch = haar_2d_inverse(coeffs, levels, target_height = ch_h, target_width = ch_w)

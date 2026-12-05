@@ -2,6 +2,7 @@
 import sys
 import os
 import ctypes
+import struct
 from qt_core import *
 from gui.windows.main_win.ui_main_window import *
 from PIL.ImageQt import ImageQt
@@ -12,6 +13,7 @@ directory = os.path.abspath(os.path.join(directory, ".."))
 sys.path.append(directory)
 from algorithms.intensity_transformations import *
 from algorithms.aux_functions import *
+from algorithms.Trabalho2.src.aux_functions.bitmap import write_bmp_file
 from algorithms.histogram import *
 from algorithms.spatial_filtering import *
 from algorithms.geometric_operations import *
@@ -20,6 +22,17 @@ from algorithms.colors_algorithms import *
 from gui.dialogs.dialog_convolution_matrix import ConvolutionMatrixDialog
 from gui.dialogs.dialog_hsi_result import HSIDialog
 from gui.dialogs.dialog_canvas import DialogCanvas
+trabalho2_src = os.path.join(directory, "algorithms", "Trabalho2", "src")
+if trabalho2_src not in sys.path:
+    sys.path.insert(0, trabalho2_src)
+
+from file_format import (
+    save_compressed_image,
+    load_compressed_image,
+    MODE_LOSSLESS,
+    MODE_LOSSY,
+    MODE_LOSSY_ONLY
+)
 
 DISPLAY_MARGIN = 10
 
@@ -111,6 +124,14 @@ class MainWindow(QMainWindow):
         self.ui.button_colors_go_back.clicked.connect(self.go_back)
         self.ui.button_colors_download_button.clicked.connect(self.save_image)  
 
+        # Compress algorithms buttons
+        self.ui.toggle_compress_button.clicked.connect(lambda: self.toggle_button(self.ui.compress_algorithms_menu))
+        self.ui.button_lossless.clicked.connect(self.open_lossless)
+        self.ui.button_lossy.clicked.connect(self.open_lossy)
+        self.ui.button_main_method.clicked.connect(self.open_main_method)
+        self.ui.button_decompress_images.clicked.connect(self.open_decompress_images)
+        self.ui.button_compress_go_back.clicked.connect(self.go_back)
+
         # Showing the GUI
         self.show()
 
@@ -125,6 +146,7 @@ class MainWindow(QMainWindow):
         # self.ui.histogram_window_ui.pushButton.clicked.connect(self.ui.histogram_window.accept)
         
         self.converted_matrix = []
+        self.current_file_path = None
         self.is_drawning_mask = False
         self.drawning = False
         self.last_point = QPoint()
@@ -146,7 +168,8 @@ class MainWindow(QMainWindow):
                                        self.ui.button_steganography_apply, self.ui.button_steganography_undo, self.ui.config_button, self.ui.toggle_button, self.ui.toggle_button2, 
                                        self.ui.toggle_button3, self.ui.button_convolution, self.ui.button_mean, self.ui.button_gaussian, 
                                        self.ui.button_median, self.ui.button_laplacian, self.ui.button_highboost, self.ui.button_piecewise_linear,
-                                       self.ui.button_sobel, self.ui.button_magnitude_gradient, self.ui.toggle_spatial_button, self.ui.rotating_without_pivot_button]
+                                       self.ui.button_sobel, self.ui.button_magnitude_gradient, self.ui.toggle_spatial_button, self.ui.rotating_without_pivot_button, self.ui.toggle_compress_button,
+                                       self.ui.button_lossless, self.ui.button_lossy, self.ui.button_main_method, self.ui.button_compress_go_back, self.ui.button_decompress_images]
 
         self.waiting_for_rotation_click = False
         self.rotation_angle = 0
@@ -189,6 +212,10 @@ class MainWindow(QMainWindow):
         # Removing the colors algorithms menu
         self.ui.main_layout.removeWidget(self.ui.colors_algorithms_menu)
         self.ui.colors_algorithms_menu.hide()
+
+        # Removing the compress algorithms menu
+        self.ui.main_layout.removeWidget(self.ui.compress_algorithms_menu)
+        self.ui.compress_algorithms_menu.hide()
 
         # Adding the left menu layout
         self.ui.main_layout.insertWidget(0, self.ui.left_menu)
@@ -238,7 +265,13 @@ class MainWindow(QMainWindow):
 
     # Load imagem
     def load_image(self, file_path):
-        self.converted_matrix = [self.standardize_to_rgb(conversion_to_matrix(file_path))]
+        self.current_file_path = file_path
+        if (file_path.lower().endswith(".cimg")):
+            matrix = load_compressed_image(file_path)
+        else:
+            matrix = conversion_to_matrix(file_path)
+
+        self.converted_matrix = [self.standardize_to_rgb(matrix)]
         self.is_drawning_mask = False
         self.show_last_matrix(self.matrix)
 
@@ -249,7 +282,7 @@ class MainWindow(QMainWindow):
         self.active_button(self.ui.toggle_button2)
 
         # Opening file selector
-        file_path, _ = QFileDialog.getOpenFileName(self, "Selecione a imagem", "", "Imagens (*.png *.jpg *.jpeg *.bmp)")
+        file_path, _ = QFileDialog.getOpenFileName(self, "Selecione a imagem", "", "Imagens (*.png *.jpg *.jpeg *.bmp *.cimg)")
         if (file_path):
 
             # Reading the image
@@ -368,6 +401,13 @@ class MainWindow(QMainWindow):
         # Reading the image
         self.final_image = conversion_to_image(self.matrix)
 
+    def apply_compress_algorithms(self, img_path):
+        self.ui.main_layout.removeWidget(self.ui.left_menu)
+        self.ui.left_menu.hide()
+        self.ui.main_layout.insertWidget(0, self.ui.compress_algorithms_menu)
+        self.ui.compress_algorithms_menu.show()
+        self.final_image = conversion_to_image(self.matrix)
+
     def active_button(self, selected_button):
 
         for button in self.button_list:
@@ -407,6 +447,9 @@ class MainWindow(QMainWindow):
 
             elif (self.ui.select_part_window_ui.radioButton_6.isChecked()):
                 self.apply_colors_algorithms(file_path)
+
+            elif (self.ui.select_part_window_ui.radioButton_7.isChecked()):
+                self.apply_compress_algorithms(file_path)
 
     # applying the transformations
     # thresholding
@@ -1142,6 +1185,133 @@ class MainWindow(QMainWindow):
             except ValueError:
                 print("Os valores devem ser números!")
 
+    # Compress functions
+
+    # Lossless method
+    def open_lossless(self):
+        self.active_button(self.ui.button_lossless)
+        self._apply_compression(mode = MODE_LOSSLESS)
+
+    # Lossy method
+    def open_lossy(self):
+        self.active_button(self.ui.button_lossy)
+
+        self.active_button(self.ui.button_lossy)
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Compactação com Perdas")
+
+        layout = QFormLayout(dialog)
+
+        quality_spin = QSpinBox(dialog)
+        quality_spin.setRange(1, 100)
+        quality_spin.setValue(75)
+
+        levels_spin = QSpinBox(dialog)
+        levels_spin.setRange(1, 6)
+        levels_spin.setValue(3)
+
+        layout.addRow("Qualidade (1 a 100):", quality_spin)
+        layout.addRow("Níveis Haar (1 a 6):", levels_spin)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+            dialog,
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addRow(buttons)
+
+        if not dialog.exec():
+            return
+
+        self._apply_compression(
+            mode = MODE_LOSSY_ONLY,
+            quality = quality_spin.value(),
+            levels = levels_spin.value(),
+        )
+
+    # The main method
+    def open_main_method(self):
+        self.active_button(self.ui.button_main_method)
+
+        self._apply_compression(
+            mode = MODE_LOSSY,
+            quality = 60,
+            levels = 4
+        )
+
+    # Decompress images
+    def open_decompress_images(self):
+        self.active_button(self.ui.button_decompress_images)
+
+        # Selecting the .cimg file
+        compressed_image_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Selecione a imagem compactada (.cimg)",
+            "",
+            "Imagem Compactada (*.cimg)",
+        )
+
+        if not (compressed_image_path):
+            return
+
+        # Reading the header
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            with open(compressed_image_path, "rb") as img:
+                header = img.read(13)
+            if (len(header) < 13):
+                raise ValueError("Cabeçalho inválido!")
+            _, detected_mode, _, _ = struct.unpack(">4sBII", header)
+            reconstructed = load_compressed_image(compressed_image_path)
+        except Exception as e:
+            QMessageBox.critical(self, "Erro na descompactação da imagem!", str(e))
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        # Showing the reconstructed image
+        self.converted_matrix.append(reconstructed)
+        self.apply_transformation(self.converted_matrix[-1])
+        self.ui.pages.setCurrentWidget(self.ui.ui_pages.page2)
+
+        # Choosing where to save the bmp file
+        default_bmp = os.path.splitext(compressed_image_path)[0] + ".bmp"
+        bmp_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Salvar a imagem descompactada (.bmp)",
+            default_bmp,
+            "Bitmap (*.bmp)"
+        )
+
+        if not (bmp_path):
+            return
+        if not (bmp_path.lower().endswith(".bmp")):
+            bmp_path += ".bmp"
+
+        # Writing the bmp file
+        try:
+            write_bmp_file(bmp_path, reconstructed)
+        except Exception as e:
+            QMessageBox.critical(self, "Erro ao salvar imagem em Bitmap!", str(e))
+            return
+
+        mode_titles = {
+            MODE_LOSSLESS: "Compactação sem perdas",
+            MODE_LOSSY: "Método Calopsita",
+            MODE_LOSSY_ONLY: "Método com perdas"
+        }
+
+        mode_label = mode_titles.get(detected_mode, f"Mode {detected_mode}")
+
+        # Showing image informations
+        QMessageBox.information(
+            self,
+            f"Descompactação concluída!\n",
+            f"Dimensões {reconstructed.shape[1]}x{reconstructed.shape[0]}\n\n"
+            f"Arquivo bitmap salvo em: \n{bmp_path}",
+        )
     def get_image_coords(self, event):
 
         if (event.button() == Qt.MouseButton.LeftButton):
@@ -1307,6 +1477,82 @@ class MainWindow(QMainWindow):
                 self.ui.ui_pages.label_2.setPixmap(self.resize_image_display(self.full_pixmap))
         
         return super().eventFilter(object, event)
+
+    # Function to compress the image
+    def _apply_compression(self, mode: int, quality: int = 75, levels: int = 3):
+
+        # Defining the window title
+        if (mode == MODE_LOSSLESS):
+            title = "Sem perdas"
+
+        elif (mode == MODE_LOSSY):
+            title = "Método Calopsita (Quality = 60 / Levels = 4)"
+        
+        else:
+            title = "Com perdas"
+
+        # Defining the output path
+        output_path, _ = QFileDialog.getSaveFileName(self, f"Salvar imagem compactada - {title}", "", "Imagem Compactada (*.cimg)")
+        if not (output_path):
+            return
+        if not (output_path.lower().endswith(".cimg")):
+            output_path += ".cimg"
+
+        # Saving the image
+        original_matrix = self.standardize_to_rgb(self.matrix)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            save_compressed_image(
+                output_path=output_path,
+                img_matrix=original_matrix,
+                mode=mode,
+                quality=quality,
+                levels=levels,
+            )
+            reconstructed = load_compressed_image(output_path)
+        except Exception as e:
+            QMessageBox.critical(self, "Erro na compactação", str(e))
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        # Updating the image
+        self.converted_matrix.append(reconstructed)
+        self.apply_transformation(self.converted_matrix[-1])
+
+        # Calculating the metrics
+        comp_size = os.path.getsize(output_path)
+        if (
+            self.current_file_path
+            and self.current_file_path.lower().endswith(".bmp")
+            and os.path.exists(self.current_file_path)
+        ):
+            orig_size = os.path.getsize(self.current_file_path)
+            orig_label = "Original (.bmp)"
+        else:
+            orig_size = original_matrix.nbytes
+            orig_label = "Original (RGB bruto)"
+
+        ratio = orig_size / comp_size
+        mse = float(
+            np.mean((original_matrix.astype(np.float64) - reconstructed.astype(np.float64)) ** 2)
+        )
+        psnr_str = (
+            "∞ (idêntica pixel a pixel)"
+            if mse == 0.0
+            else f"{10.0 * np.log10((255.0 ** 2) / mse):.2f} dB"
+        )
+
+        QMessageBox.information(
+            self,
+            f"Compactação concluída - {title}",
+            f"Arquivo salvo em:\n{output_path}\n\n"
+            f"{orig_label}: {orig_size} bytes\n"
+            f"Compactado (.cimg): {comp_size} bytes\n"
+            f"Taxa de compressão: {ratio:.2f}:1\n"
+            f"PSNR: {psnr_str}",
+        )
+        
 
 # main
 def main():

@@ -4,7 +4,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(450, 310)
+        Dialog.resize(450, 350)
         self.radioButton = QRadioButton(Dialog)
         self.radioButton.setObjectName(u"radioButton")
         self.radioButton.setGeometry(QRect(20, 20, 400, 20))
@@ -24,9 +24,12 @@ class Ui_Dialog(object):
         self.radioButton_6 = QRadioButton(Dialog)
         self.radioButton_6.setObjectName(u"radioButton_6")
         self.radioButton_6.setGeometry(QRect(20, 220, 400, 20))
+        self.radioButton_7 = QRadioButton(Dialog)
+        self.radioButton_7.setObjectName(u"radioButton_7")
+        self.radioButton_7.setGeometry(QRect(20, 260, 400, 20))
         self.pushButton = QPushButton(Dialog)
         self.pushButton.setObjectName(u"pushButton")
-        self.pushButton.setGeometry(QRect(20, 260, 91, 31))
+        self.pushButton.setGeometry(QRect(20, 300, 91, 31))
 
         self.retranslateUi(Dialog)
 
@@ -41,6 +44,7 @@ class Ui_Dialog(object):
         self.radioButton_4.setText(QCoreApplication.translate("Dialog", u"Operações geométricas", None))
         self.radioButton_5.setText(QCoreApplication.translate("Dialog", u"Operações de domínio de frequência", None))
         self.radioButton_6.setText(QCoreApplication.translate("Dialog", u"Operações com cores", None))
+        self.radioButton_7.setText(QCoreApplication.translate("Dialog", u"Compactador de imagens", None))
         self.pushButton.setText(QCoreApplication.translate("Dialog", u"Selecionar", None))
     # retranslateUi
 
