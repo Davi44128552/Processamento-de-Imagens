@@ -101,7 +101,7 @@ class UI_MainWindow(object):
         self.left_menu_bottom_layout.addWidget(self.config_button)
 
         # Label version
-        self.left_menu_version = QLabel("v1.2.0")
+        self.left_menu_version = QLabel("v1.3.0")
         self.left_menu_version.setAlignment(Qt.AlignCenter)
         self.left_menu_version.setMaximumHeight(30)
         self.left_menu_version.setMinimumHeight(30)
