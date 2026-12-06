@@ -1,0 +1,11 @@
+\babel@toc {brazil}{}\relax 
+\beamer@sectionintoc {1}{Introdução e Objetivo}{3}{0}{1}
+\beamer@sectionintoc {2}{Pipeline de Compactação}{4}{0}{2}
+\beamer@subsectionintoc {2}{1}{Compactação com perdas}{5}{0}{2}
+\beamer@subsectionintoc {2}{2}{Compactação sem perdas}{6}{0}{2}
+\beamer@sectionintoc {3}{Estrutura do Arquivo \texttt {.cimg}}{7}{0}{3}
+\beamer@sectionintoc {4}{Arquitetura da Aplicação}{8}{0}{4}
+\beamer@sectionintoc {5}{Resultados no Benchmark}{9}{0}{5}
+\beamer@sectionintoc {6}{Finalização}{11}{0}{6}
+\beamer@subsectionintoc {6}{1}{Referências}{11}{0}{6}
+\beamer@subsectionintoc {7}{1}{Agradecimentos}{12}{0}{6}

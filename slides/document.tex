@@ -1,0 +1,268 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% This project aims to create the UFC template for presentation.                %%
+%% author: Maurício Moreira Neto - Doctoral student in Computer Science (MDCC)   %%
+%% contacts:                                                                     %%
+%%    e-mail: maumneto@ufc.br                                                    %%
+%%    linktree: https://linktr.ee/maumneto                                       %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass{libs/ufc_format}
+% Inserting the preamble file with the packages
+\input{libs/preamble.tex}
+% Inserting the references file
+\bibliography{references.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Ajustes de formatação (evitam que o texto estoure o slide / bata na logo)    %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% margens laterais menores = linhas mais largas = menos linhas por slide
+\setbeamersize{text margin left=0.7cm, text margin right=0.7cm}
+% texto das listas um pouco menor (itens e subitens)
+\setbeamerfont{itemize/enumerate body}{size=\small}
+\setbeamerfont{itemize/enumerate subbody}{size=\footnotesize}
+% recuo das listas menor
+\setlength{\leftmargini}{1.1em}
+% figuras: \figura[altura máx. (fração do slide)]{largura máx.}{arquivo}
+% mantém a proporção e nunca passa da altura indicada
+\newcommand{\figura}[3][0.38]{\includegraphics[width=#2\textwidth,height=#1\textheight,keepaspectratio]{#3}}
+\setbeamerfont{section in head/foot}{size=\fontsize{4.2}{5}\selectfont}
+
+% Title
+\title[Processamento de Imagens]{\huge\textbf{Trabalho 2 de Processamento de Imagens}}
+% Subtitle
+\subtitle{Compactador de Imagens (\texttt{.cimg})}
+% Author of the presentation
+\author{Davi I. L. Souza}
+% Institute's Name
+\institute[UFC]{
+    % email for contact
+    \normalsize{\email{davi.souza.comp@gmail.com}}
+    \newline
+    % Department Name
+    \department{CK0167 - Processamento de Imagens}
+    \newline
+    % university name
+    \ufc
+}
+% date of the presentation
+\date{\today}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Start Document of the Presentation                                           %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+% insert the code style
+\input{libs/code_style}
+
+%% ---------------------------------------------------------------------------
+% First frame (with title, subtitle, ...)
+\begin{frame}{}
+    \maketitle
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Second frame
+\begin{frame}{Sumário}
+    \begin{multicols}{2}
+        \tableofcontents
+    \end{multicols}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 1: Introdução e Objetivo
+\section{Introdução e Objetivo}
+\begin{frame}{Introdução e Objetivo}
+    \small
+    \setlength{\itemsep}{0pt}
+    \vspace{-0.25cm}
+    \textbf{Contexto e Problema}
+    \begin{itemize}
+        \item Imagens \texttt{.bmp} (24 bits) armazenam pixels RGB brutos sem compressão ($\approx 832{,}6\text{ KB}$ no \texttt{benchmark.bmp}).
+        \item Imagens naturais apresentam alta \textbf{redundância espacial}, \textbf{estatística} e \textbf{psicovisual} \cite{gonzalez2010}.
+    \end{itemize}
+
+    \vspace{0cm}
+
+    \textbf{Objetivo do Trabalho}
+    \begin{itemize}
+        \item Projetar e implementar \textbf{do zero} o formato binário próprio \textbf{\texttt{.cimg}} (ida \texttt{.bmp} $\to$ \texttt{.cimg} e volta \texttt{.cimg} $\to$ \texttt{.bmp}).
+        \item Integrar o codec à interface gráfica \textbf{CalopImage} (PySide6) como uma aplicação completa.
+        \item Alcançar alta \textbf{taxa de compressão} preservando a \textbf{fidelidade visual} por meio de um pipeline híbrido.
+    \end{itemize}
+
+    \vspace{0cm}
+
+    \example{Diferencial:} formato único com \textbf{3 modos de operação} (\emph{Sem Perdas}, \emph{Com Perdas} e \emph{Híbrido}) e detecção automática pelo cabeçalho.
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 2: Pipeline de Compactação
+\section{Pipeline de Compactação}
+\begin{frame}{Visão Geral do Pipeline}
+    \vspace{-0.2cm}
+    \centering
+    \makebox[\textwidth][c]{%
+        \includegraphics[width=1.05\textwidth,height=0.76\textheight,keepaspectratio]{figs/pipeline.png}%
+    }
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\subsection{Compactação com perdas}
+\begin{frame}{Etapa Com Perdas (Redundância Psicovisual)}
+    \footnotesize
+    \setlength{\itemsep}{0pt}
+    \begin{columns}[T]
+        \begin{column}{0.56\textwidth}
+            \textbf{1. Conversão YCbCr + Subamostragem 4:2:0}
+            \begin{itemize}
+                \item Separa luminância ($Y$) de crominância ($C_b, C_r$) pelo padrão BT.601.
+                \item Reduz $C_b$ e $C_r$ à metade em largura e altura (média de blocos $2\times 2$).
+                \item Corte imediato de \textbf{50\% das amostras} com impacto visual mínimo.
+            \end{itemize}
+
+            \vspace{0.1cm}
+            \textbf{2. Wavelet de Haar 2D Multinível}
+            \begin{itemize}
+                \item Decompõe cada canal em \textbf{4 níveis} (\texttt{levels = 4}).
+                \item Concentra a energia na sub-banda \textbf{LL} e isola altas frequências em \textbf{LH, HL, HH}.
+            \end{itemize}
+        \end{column}
+
+        \begin{column}{0.42\textwidth}
+            \textbf{3. Quantização Adaptativa + Zona Morta}
+            \begin{itemize}
+                \item Passo $\Delta$ controlado por \texttt{quality} ($1$--$100$), com calibração padrão em \texttt{quality = 60}.
+                \item \textbf{Sub-banda LL protegida} ($\Delta = 1{,}0$): evita distorção global de brilho e cor.
+                \item Passos maiores nos níveis finos, $1{,}25\times$ na diagonal \textbf{HH} e $1{,}5\times$ em $C_b/C_r$.
+                \item \textbf{Zona morta:} coeficientes com $|c| < 0{,}8\,\Delta$ são zerados, gerando $\approx 85$--$95\%$ de zeros nos detalhes.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\subsection{Compactação sem perdas}
+\begin{frame}{Etapa Sem Perdas e Conexão entre Técnicas}
+    \footnotesize
+    \setlength{\itemsep}{0pt}
+    \begin{columns}[T]
+        \begin{column}{0.49\textwidth}
+            \textbf{1. Separação LL / Detalhes + DPCM}
+            \begin{itemize}
+                \item A sub-banda \textbf{LL} mantém forte correlação espacial entre vizinhos.
+                \item \textbf{DPCM} grava apenas o resíduo $e(x,y) = f(x,y) - \hat{f}(x,y)$ (vizinho à esquerda / acima na coluna 0).
+                \item Concentra a distribuição dos valores ao redor de zero.
+            \end{itemize}
+
+            \vspace{0.1cm}
+            \textbf{2. RLE Focado em Zeros}
+            \begin{itemize}
+                \item Nas sub-bandas \textbf{LH, HL, HH}, sequências de zeros criadas pela quantização viram pares \texttt{[0, contagem]} (\texttt{max\_run = 255}).
+            \end{itemize}
+        \end{column}
+
+        \begin{column}{0.49\textwidth}
+            \textbf{3. Codificação de Huffman}
+            \begin{itemize}
+                \item Árvore binária via \emph{min-heap} atribui menos bits aos símbolos mais frequentes \cite{gonzalez2010}.
+                \item \textbf{Tabelas compartilhadas:} apenas \textbf{2 tabelas} (uma para resíduos LL e outra para tokens RLE) em vez de 6, reduzindo o \emph{overhead} do arquivo.
+            \end{itemize}
+
+            \vspace{0.1cm}
+            \example{Por que a junção funciona?}
+            \begin{itemize}
+                \item \textbf{Haar + Quantização} criam esparsidade $\to$ \textbf{RLE} colapsa os zeros $\to$ \textbf{DPCM} achata a LL $\to$ \textbf{Huffman} explora a baixa entropia final.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 3: Estrutura do Arquivo .cimg
+\section{Estrutura do Arquivo \texorpdfstring{\texttt{.cimg}}{.cimg}}
+\begin{frame}{Estrutura Binária do Arquivo \texttt{.cimg}}
+    \vspace{-0.2cm}
+    \centering
+    \makebox[\textwidth][c]{%
+        \includegraphics[width=1.05\textwidth,height=0.76\textheight,keepaspectratio]{figs/estrutura_cimg.png}%
+    }
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 4: Arquitetura da Aplicação
+\section{Arquitetura da Aplicação}
+\begin{frame}{Arquitetura em 4 Camadas (CalopImage)}
+    \vspace{-0.2cm}
+    \centering
+    \makebox[\textwidth][c]{%
+        \includegraphics[width=1.05\textwidth,height=0.76\textheight,keepaspectratio]{figs/arquitetura.png}%
+    }
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 5: Resultados no Benchmark e Demonstração
+\section{Resultados no Benchmark}
+\begin{frame}{Resultados no \texttt{benchmark.bmp}}
+    \centering
+    \footnotesize
+    \begin{tabular}{lcccc}
+        \hline
+        \textbf{Modo / Arquivo} & \textbf{Tamanho} & \textbf{Redução} & \textbf{Taxa} & \textbf{PSNR} \\
+        \hline
+        Original (\texttt{benchmark.bmp}) & 832,6 KB & -- & 1,00:1 & $\infty$ \\
+        Sem Perdas (Modo 0) & 453,7 KB & 45,51\% & 1,84:1 & $\infty$ \\
+        Com Perdas (Modo 2: \texttt{q=75, l=3}) & 435,2 KB & 47,73\% & 1,91:1 & 32,65 dB \\
+        \textbf{Principal (Modo 1: \texttt{q=60, l=4})} & \textbf{57,8 KB} & \textbf{93,06\%} & \textbf{14,40:1} & \textbf{30,25 dB} \\
+        \hline
+    \end{tabular}
+
+    \vspace{0.3cm}
+    \raggedright
+    \footnotesize
+    \setlength{\itemsep}{1pt}
+    \textbf{Análise Comparativa no \texttt{benchmark.bmp} (852.602 bytes):}
+    \begin{itemize}
+        \item \textbf{Sem Perdas (Modo 0):} reduz \textbf{45,51\%} (\textbf{1,84:1}) com reconstrução bit a bit idêntica ($\text{PSNR} = \infty$), mas esbarra no limite de entropia de fotografias.
+        \item \textbf{Com Perdas puro (Modo 2, \texttt{quality = 75}, \texttt{levels = 3}):} atinge \textbf{32,65 dB}, porém empacota coeficientes em largura fixa (\textbf{1,91:1}), desperdiçando bits nos zeros.
+        \item \textbf{Método Principal (Modo 1, \texttt{quality = 60}, \texttt{levels = 4}):} economiza \textbf{774,8 KB} (ocupa apenas \textbf{6,94\%} do original), saltando para \textbf{14,40:1} (\textbf{93,06\%}) com \textbf{30,25 dB} graças a RLE + DPCM + Huffman sobre a wavelet quantizada.
+    \end{itemize}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\begin{frame}{Comparação Visual e Demonstração}
+    \vspace{-0.3cm}
+    \begin{figure}
+        \centering
+        \makebox[\textwidth][c]{%
+            \includegraphics[width=1.05\textwidth,height=0.70\textheight,keepaspectratio]{figs/comparacao_visual.png}%
+        }
+        \label{fig:comparacao}
+    \end{figure}
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+% Section 6: Finalização (referências e agradecimentos)
+\section{Finalização}
+
+\subsection{Referências}
+\begin{frame}[allowframebreaks]
+    \frametitle{Referências}
+    \nocite{*}
+    \printbibliography
+\end{frame}
+
+%% ---------------------------------------------------------------------------
+\subsection{Agradecimentos}
+\begin{frame}{}
+    \centering
+    \huge{\textbf{\example{Obrigado(a) pela Atenção!}}}
+
+    \vspace{1cm}
+
+    \Large{\textbf{Contato:}}
+    \newline
+    \vspace*{0.5cm}
+    \large{\email{davi.souza.comp@gmail.com}}
+\end{frame}
+
+\end{document}
