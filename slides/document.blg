@@ -1,15 +1,15 @@
-[0] Config.pm:344> INFO - This is Biber 2.24
-[0] Config.pm:347> INFO - Logfile is 'document.blg'
-[231] biber-MSWIN64:357> INFO - === 
-[329] Biber.pm:434> INFO - Reading 'document.bcf'
-[459] Biber.pm:1014> INFO - Using all citekeys in bib section 0
-[475] Biber.pm:4507> INFO - Processing section 0
-[522] Biber.pm:4700> INFO - Looking for bibtex file 'references.bib' for section 0
-[608] bibtex.pm:1752> INFO - LaTeX decoding ...
-[654] bibtex.pm:1558> INFO - Found BibTeX data source 'references.bib'
-[781] UCollate.pm:95> INFO - Overriding locale 'pt-BR' defaults 'normalization = NFD' with 'normalization = prenormalized'
-[781] UCollate.pm:95> INFO - Overriding locale 'pt-BR' defaults 'variable = shifted' with 'variable = non-ignorable'
-[781] Biber.pm:4336> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'pt-BR'
-[782] Biber.pm:4342> INFO - No sort tailoring available for locale 'pt-BR'
-[784] bbl.pm:707> INFO - Writing 'document.bbl' with encoding 'UTF-8'
-[786] bbl.pm:810> INFO - Output to document.bbl
+[0] Config.pm:328> INFO - This is Biber 2.21
+[0] Config.pm:331> INFO - Logfile is 'document.blg'
+[153] biber-MSWIN64:342> INFO - === 
+[201] Biber.pm:421> INFO - Reading 'document.bcf'
+[290] Biber.pm:999> INFO - Using all citekeys in bib section 0
+[315] Biber.pm:4487> INFO - Processing section 0
+[331] Biber.pm:4678> INFO - Looking for bibtex file 'references.bib' for section 0
+[396] bibtex.pm:1713> INFO - LaTeX decoding ...
+[402] bibtex.pm:1519> INFO - Found BibTeX data source 'references.bib'
+[467] UCollate.pm:68> INFO - Overriding locale 'pt-BR' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[467] UCollate.pm:68> INFO - Overriding locale 'pt-BR' defaults 'variable = shifted' with 'variable = non-ignorable'
+[467] Biber.pm:4307> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'pt-BR'
+[468] Biber.pm:4313> INFO - No sort tailoring available for locale 'pt-BR'
+[469] bbl.pm:676> INFO - Writing 'document.bbl' with encoding 'UTF-8'
+[470] bbl.pm:779> INFO - Output to document.bbl

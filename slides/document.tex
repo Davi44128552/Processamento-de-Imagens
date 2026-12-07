@@ -8,8 +8,8 @@
 \documentclass{libs/ufc_format}
 % Inserting the preamble file with the packages
 \input{libs/preamble.tex}
-% Inserting the references file
-\bibliography{references.bib}
+% Inserting the references file (biblatex: com a extensão .bib)
+\addbibresource{references.bib}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Ajustes de formatação (evitam que o texto estoure o slide / bata na logo)    %%
@@ -24,7 +24,10 @@
 % figuras: \figura[altura máx. (fração do slide)]{largura máx.}{arquivo}
 % mantém a proporção e nunca passa da altura indicada
 \newcommand{\figura}[3][0.38]{\includegraphics[width=#2\textwidth,height=#1\textheight,keepaspectratio]{#3}}
+% nomes das seções na barra azul do topo (menores para caberem as 6 seções)
 \setbeamerfont{section in head/foot}{size=\fontsize{4.2}{5}\selectfont}
+% tira o numeral romano do título dos slides com quebra automática ("Referências I" -> "Referências")
+\setbeamertemplate{frametitle continuation}{}
 
 % Title
 \title[Processamento de Imagens]{\huge\textbf{Trabalho 2 de Processamento de Imagens}}
@@ -85,8 +88,8 @@
 
     \textbf{Objetivo do Trabalho}
     \begin{itemize}
-        \item Projetar e implementar \textbf{do zero} o formato binário próprio \textbf{\texttt{.cimg}} (ida \texttt{.bmp} $\to$ \texttt{.cimg} e volta \texttt{.cimg} $\to$ \texttt{.bmp}).
-        \item Integrar o codec à interface gráfica \textbf{CalopImage} (PySide6) como uma aplicação completa.
+        \item Projetar e implementar um formato binário próprio \textbf{\texttt{.cimg}} (ida \texttt{.bmp} $\to$ \texttt{.cimg} e volta \texttt{.cimg} $\to$ \texttt{.bmp}).
+        \item Integrar o compactador à interface gráfica \textbf{CalopImage} como uma aplicação completa.
         \item Alcançar alta \textbf{taxa de compressão} preservando a \textbf{fidelidade visual} por meio de um pipeline híbrido.
     \end{itemize}
 
@@ -115,7 +118,7 @@
         \begin{column}{0.56\textwidth}
             \textbf{1. Conversão YCbCr + Subamostragem 4:2:0}
             \begin{itemize}
-                \item Separa luminância ($Y$) de crominância ($C_b, C_r$) pelo padrão BT.601.
+                \item Separa luminância ($Y$) de crominância ($C_b, C_r$).
                 \item Reduz $C_b$ e $C_r$ à metade em largura e altura (média de blocos $2\times 2$).
                 \item Corte imediato de \textbf{50\% das amostras} com impacto visual mínimo.
             \end{itemize}
@@ -166,12 +169,6 @@
             \begin{itemize}
                 \item Árvore binária via \emph{min-heap} atribui menos bits aos símbolos mais frequentes \cite{gonzalez2010}.
                 \item \textbf{Tabelas compartilhadas:} apenas \textbf{2 tabelas} (uma para resíduos LL e outra para tokens RLE) em vez de 6, reduzindo o \emph{overhead} do arquivo.
-            \end{itemize}
-
-            \vspace{0.1cm}
-            \example{Por que a junção funciona?}
-            \begin{itemize}
-                \item \textbf{Haar + Quantização} criam esparsidade $\to$ \textbf{RLE} colapsa os zeros $\to$ \textbf{DPCM} achata a LL $\to$ \textbf{Huffman} explora a baixa entropia final.
             \end{itemize}
         \end{column}
     \end{columns}
@@ -248,7 +245,9 @@
 \begin{frame}[allowframebreaks]
     \frametitle{Referências}
     \nocite{*}
-    \printbibliography
+    % heading=none: sem o título automático do biblatex (ele criaria uma seção extra
+    % "Referências" na barra azul); o título do slide já vem do \frametitle acima
+    \printbibliography[heading=none]
 \end{frame}
 
 %% ---------------------------------------------------------------------------
